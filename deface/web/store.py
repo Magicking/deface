@@ -15,14 +15,17 @@ Edits (edits.json):
     overrides: {"<track>.<segment>": "keep" | "blur" | "drop"}
     splits:    {"<track>": [frame, ...]}   a track is cut into segments starting at these frames
     manual:    [{"id", "start", "end", "kf": [[frame, x1, y1, x2, y2], ...]}]  extra boxes to anonymize
+    keep_people: ["<person id>", ...]   people kept visible in this clip only
 
-Decision for a track segment: override, else "keep" if its person is kept, else anonymized,
+Decision for a track segment: override, else "keep" if its person is kept (in this clip via
+edits.keep_people, or in all clips via project.json), else anonymized,
 unless no detection of the track reaches the score threshold (then it is treated as noise).
 """
 
 import bisect
 import json
 import os
+import re
 import tempfile
 import threading
 
@@ -152,6 +155,7 @@ class Project:
         edits.setdefault('overrides', {})
         edits.setdefault('splits', {})
         edits.setdefault('manual', [])
+        edits.setdefault('keep_people', [])
         return edits
 
     def save_edits(self, i, edits):
@@ -198,7 +202,8 @@ def clean_edits(edits):
         if end < start:
             start, end = end, start
         manual.append({'id': int(m.get('id', n + 1)), 'start': start, 'end': end, 'kf': kf})
-    return {'overrides': overrides, 'splits': splits, 'manual': manual}
+    keep_people = sorted({str(p) for p in (edits.get('keep_people') or []) if re.fullmatch(r'p\d+', str(p))})
+    return {'overrides': overrides, 'splits': splits, 'manual': manual, 'keep_people': keep_people}
 
 
 # Geometry helpers
@@ -228,7 +233,8 @@ def track_state(track, seg, edits, person, project_people, threshold):
     ov = edits['overrides'].get(f'{track["id"]}.{seg}')
     if ov:
         return ov
-    if person is not None and project_people.get(person, {}).get('keep'):
+    if person is not None and (person in edits.get('keep_people', ())
+                               or project_people.get(person, {}).get('keep')):
         return 'keep'
     if track['max_score'] < threshold:
         return 'noise'

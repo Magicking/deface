@@ -237,7 +237,7 @@ For a folder of videos that needs manual review, `deface-web` serves a small edi
 It works in three stages, all stored below `path/to/videos/outputs/.deface-web/` (the originals are never modified):
 
 1. **Analyze**: faces are detected in every frame (at 1440 px on the long side), linked into tracks, and tracks are grouped into people across all videos by face recognition. A small H.264 proxy is made for playback in the browser.
-2. **Edit**: every face is anonymized by default. In the page you can keep a person visible in all videos with one click, set individual tracks to keep / blur / drop (drop = false detection), split a track where it switches person, and draw manual boxes (with keyframes) for faces the detector missed. "Full-res preview" shows the real filter applied to the original frame.
+2. **Edit**: every face is anonymized by default. In the page you can keep a person visible in the current video with one click (or in all videos with their "all" button), set individual tracks to keep / blur / drop (drop = false detection), split a track where it switches person, and draw manual boxes (with keyframes) for faces the detector missed. "Full-res preview" shows the real filter applied to the original frame.
 3. **Render**: writes `<name>_anonymized.mp4` next to `.deface-web/`, using the stored decisions (no new detection), with the original audio.
 
 Detection score threshold, mask scale, filter (blur, mosaic, solid), mask shape and x264 quality are set in the Settings dialog. Each analysis or render job runs in its own process, one at a time by default (`--workers`). There is no authentication: listen on a trusted address only. Output is 8-bit H.264 (yuv420p), even for 10-bit sources.

@@ -24,7 +24,8 @@
       <ul id="clips"></ul>
     </section>
     <section>
-      <h2>People <span class="muted small">click a face to keep it visible in all clips</span></h2>
+      <h2>People <select id="people-scope" class="small"><option value="clip">this clip</option><option value="all">all clips</option></select></h2>
+      <p id="people-hint" class="muted small"></p>
       <div id="people"></div>
       <button id="btn-recluster" class="small" title="Regroup tracks into people (keep flags are carried over)">Regroup people</button>
     </section>
@@ -116,7 +117,7 @@
     <h2>How it works</h2>
     <ol>
       <li><b>Analyze</b> detects faces in every frame and groups them into <b>tracks</b> (one face followed over time), then groups tracks into <b>people</b> across all clips.</li>
-      <li>By default every face is anonymized. Click a person on the left to <b>keep</b> them visible everywhere.</li>
+      <li>By default every face is anonymized. Click a person on the left to <b>keep</b> them visible in the current clip, or use their "all" button to keep them in every clip. Switch the People list to "all clips" to see everyone.</li>
       <li>Fix individual tracks: click a face in the video to cycle <span class="st-blur">blur</span> → <span class="st-keep">keep</span> → <span class="st-drop">drop</span> (drop = not a face).</li>
       <li>Missed face: drag a rectangle on the video to add a <b>manual box</b> (1 s long by default). With a manual box selected, dragging on another frame adds a keyframe; the box moves linearly between keyframes.</li>
       <li><b>Render</b> applies the decisions to the original files and writes <code>*_anonymized.mp4</code> to the output folder.</li>

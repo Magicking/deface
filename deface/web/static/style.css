@@ -48,6 +48,8 @@ aside section { padding: 12px; border-bottom: 1px solid var(--line); }
 .person .lbl { font-size: 10px; padding: 2px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .person .badge { position: absolute; top: 3px; left: 3px; font-size: 10px; font-weight: 600; padding: 0 4px; border-radius: 3px; background: var(--blur); color: #fff; }
 .person.keep .badge { background: var(--keep); }
+.person .all { position: absolute; top: 3px; right: 3px; padding: 0 4px; font-size: 10px; background: rgba(0,0,0,.6); }
+#people-hint { margin: -4px 0 8px; }
 
 #jobs li { font-size: 12px; padding: 3px 0; display: flex; gap: 6px; align-items: center; }
 #jobs .failed { color: var(--blur); white-space: pre-wrap; font-size: 11px; }

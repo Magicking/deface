@@ -101,3 +101,18 @@ def test_frame_plan_single_frame_matches_full(project):
         one = frame_plan(project, 0, only_frame=f)
         assert set(one) <= {f}
         assert boxes(one, f) == boxes(full, f)
+
+
+def test_keep_person_in_this_clip_only(project, tmp_path):
+    (tmp_path / 'clip2.mp4').write_bytes(b'')
+    p = Project(str(tmp_path))
+    store.write_json(p.tracks_path(1), json.load(open(p.tracks_path(0))))
+    store.write_json(p.people_path, {'people': [{'id': 'p1', 'members': [['01', 3], ['02', 3]]}]})
+    p.save_edits(0, {'keep_people': ['p1', 'bogus', 'p1']})
+    assert p.load_edits(0)['keep_people'] == ['p1']
+    # Kept in clip 01 only: track 3 gone there, still anonymized in clip 02
+    assert boxes(frame_plan(p, 0), 2) == ([20], [])
+    assert boxes(frame_plan(p, 1), 2) == ([20, 200], [])
+    # A track override still wins over the per-clip keep
+    p.save_edits(0, {'keep_people': ['p1'], 'overrides': {'3.0': 'blur'}})
+    assert boxes(frame_plan(p, 0), 2) == ([20, 200], [])

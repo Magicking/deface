@@ -88,9 +88,23 @@ function segBounds(t, seg) {
 
 function autoState(t) {
   const p = t.person && peopleById()[t.person];
-  if (p && p.keep) return 'keep';
+  if (p && (p.keep || keptHere(p.id))) return 'keep';
   if (t.max_score < settings().threshold) return 'noise';
   return 'blur';
+}
+
+function keptHere(pid) { return !!(S.edits && S.edits.keep_people && S.edits.keep_people.includes(pid)); }
+
+function toggleKeepHere(pid) {
+  const list = S.edits.keep_people || (S.edits.keep_people = []);
+  const k = list.indexOf(pid);
+  if (k >= 0) list.splice(k, 1); else list.push(pid);
+  changed();
+}
+
+async function toggleKeepAll(p) {
+  await api('PUT', `/api/people/${p.id}`, { keep: !p.keep });
+  await refreshState();
 }
 
 function segState(t, seg) {
@@ -125,7 +139,7 @@ function changed() {
   $('#save-state').textContent = 'unsaved…';
   clearTimeout(S.saveTimer);
   S.saveTimer = setTimeout(saveEdits, 400);
-  draw(); drawTimeline(); renderLists();
+  draw(); drawTimeline(); renderLists(); renderPeople();
 }
 
 async function saveEdits() {
@@ -202,29 +216,50 @@ function renderPeople() {
   const box = $('#people');
   const here = new Set();
   if (S.tracks) S.tracks.tracks.forEach((t) => t.person && here.add(t.person));
-  const people = [...S.state.people].sort((a, b) => (here.has(b.id) - here.has(a.id)) || (b.frames - a.frames));
+  const perClip = $('#people-scope').value === 'clip' && S.tracks && S.edits;
+  $('#people-hint').textContent = perClip
+    ? `click a face to keep it visible in clip ${S.tracks.key}`
+    : 'click a face to keep it visible in all clips';
+  let people = [...S.state.people];
+  if (perClip) people = people.filter((p) => here.has(p.id));
+  people.sort((a, b) => (here.has(b.id) - here.has(a.id)) || (b.frames - a.frames));
   if (!people.length) {
-    box.replaceChildren(el('div', { class: 'muted small', style: 'grid-column: 1 / -1' },
-      'No people yet. They appear once clips are analyzed (faces need to be large and sharp enough to be recognized).'));
+    box.replaceChildren(el('div', { class: 'muted small', style: 'grid-column: 1 / -1' }, perClip
+      ? 'No recognized people in this clip. Small or blurry faces are only listed as tracks.'
+      : 'No people yet. They appear once clips are analyzed (faces need to be large and sharp enough to be recognized).'));
     return;
   }
-  box.replaceChildren(...people.map((p) => el('div', {
-    class: `person ${p.keep ? 'keep' : ''} ${here.has(p.id) ? 'here' : ''}`,
-    title: `${p.id}${p.label ? ' (' + p.label + ')' : ''}\n${p.frames} frames in clips ${p.clips.join(', ')}\nClick: ${p.keep ? 'anonymize' : 'keep visible'} everywhere\nShift+click: rename`,
-    onclick: async (e) => {
-      if (e.shiftKey) {
-        const label = prompt(`Label for ${p.id}`, p.label || '');
-        if (label === null) return;
-        await api('PUT', `/api/people/${p.id}`, { label });
-      } else {
-        await api('PUT', `/api/people/${p.id}`, { keep: !p.keep });
-      }
-      await refreshState();
+  box.replaceChildren(...people.map((p) => {
+    const kHere = perClip && keptHere(p.id);
+    const kept = p.keep || kHere;
+    const badge = p.keep ? 'KEEP ALL' : kHere ? 'KEEP' : 'BLUR';
+    const action = perClip
+      ? (p.keep ? 'anonymize in all clips' : kHere ? `anonymize in clip ${S.tracks.key}` : `keep visible in clip ${S.tracks.key}`)
+      : (p.keep ? 'anonymize in all clips' : 'keep visible in all clips');
+    return el('div', {
+      class: `person ${kept ? 'keep' : ''} ${!perClip && here.has(p.id) ? 'here' : ''}`,
+      title: `${p.id}${p.label ? ' (' + p.label + ')' : ''}\n${p.frames} frames in clips ${p.clips.join(', ')}\nClick: ${action}\nShift+click: rename`,
+      onclick: async (e) => {
+        if (e.shiftKey) {
+          const label = prompt(`Label for ${p.id}`, p.label || '');
+          if (label === null) return;
+          await api('PUT', `/api/people/${p.id}`, { label });
+          await refreshState();
+        } else if (perClip && !p.keep) {
+          toggleKeepHere(p.id);
+        } else {
+          await toggleKeepAll(p);
+        }
+      },
     },
-  },
-  el('img', { src: `/media/thumb/${p.thumb}`, loading: 'lazy' }),
-  el('span', { class: 'badge' }, p.keep ? 'KEEP' : 'BLUR'),
-  el('div', { class: 'lbl' }, `${p.label || p.id} · ${p.clips.length} clip${p.clips.length > 1 ? 's' : ''}`))));
+    el('img', { src: `/media/thumb/${p.thumb}`, loading: 'lazy' }),
+    el('span', { class: 'badge' }, badge),
+    perClip ? el('button', {
+      class: 'all small', title: p.keep ? 'Kept in all clips: click to stop' : 'Keep visible in all clips',
+      onclick: (e) => { e.stopPropagation(); toggleKeepAll(p); },
+    }, p.keep ? 'all ✓' : 'all') : null,
+    el('div', { class: 'lbl' }, `${p.label || p.id} · ${p.clips.length} clip${p.clips.length > 1 ? 's' : ''}`));
+  }));
 }
 
 function renderJobs() {
@@ -644,11 +679,11 @@ function renderSelection() {
           el('div', { class: 'muted small' }, `frames ${fmtF(t.start)} → ${fmtF(t.end)}`))),
       ...segs,
       el('button', { class: 'small', title: 'S', onclick: () => splitSelected() }, `Split at frame ${S.frame}`),
-      t.person ? el('button', { class: 'small', style: 'margin-left:4px', onclick: async () => {
-        const p = peopleById()[t.person];
-        await api('PUT', `/api/people/${t.person}`, { keep: !p.keep });
-        refreshState();
-      } }, peopleById()[t.person] && peopleById()[t.person].keep ? `Anonymize ${t.person} everywhere` : `Keep ${t.person} everywhere`) : null,
+      t.person ? el('div', { class: 'state-buttons' },
+        el('button', { class: 'small', onclick: () => toggleKeepHere(t.person) },
+          keptHere(t.person) ? `Anonymize ${t.person} in this clip` : `Keep ${t.person} in this clip`),
+        el('button', { class: 'small', onclick: () => toggleKeepAll(peopleById()[t.person]) },
+          peopleById()[t.person] && peopleById()[t.person].keep ? `Anonymize ${t.person} in all clips` : `Keep ${t.person} in all clips`)) : null,
     );
   } else {
     const m = manualById(S.sel.id);
@@ -767,6 +802,7 @@ document.querySelectorAll('[data-step]').forEach((b) => { b.onclick = () => { vi
 for (const id of ['#chk-sim', '#chk-boxes']) $(id).onchange = draw;
 $('#chk-noise').onchange = () => { draw(); drawTimeline(); renderLists(); };
 $('#track-filter').onchange = () => renderLists();
+$('#people-scope').onchange = () => renderPeople();
 $('#chk-sound').onchange = (e) => { video.muted = !e.target.checked; };
 $('#btn-preview').onclick = openPreview;
 $('#btn-analyze-all').onclick = () => analyze('all', false);
