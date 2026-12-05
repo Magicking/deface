@@ -109,3 +109,6 @@ ENV/
 .vscode/
 
 deface/_version.py
+
+# Local virtualenv
+.venv/
