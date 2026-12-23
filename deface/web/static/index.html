@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>deface-web</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <strong>deface-web</strong>
+  <span id="root" class="muted"></span>
+  <span class="spacer"></span>
+  <button id="btn-analyze-all" title="Analyze every clip that has not been analyzed yet">Analyze all</button>
+  <button id="btn-render-all" class="primary" title="Render every analyzed clip with the current decisions">Render all</button>
+  <button id="btn-settings">Settings</button>
+  <button id="btn-help">Help</button>
+</header>
+
+<main>
+  <aside id="left">
+    <section>
+      <h2>Clips</h2>
+      <ul id="clips"></ul>
+    </section>
+    <section>
+      <h2>People <select id="people-scope" class="small"><option value="clip">this clip</option><option value="all">all clips</option></select></h2>
+      <p id="people-hint" class="muted small"></p>
+      <div id="people"></div>
+      <button id="btn-recluster" class="small" title="Regroup tracks into people (keep flags are carried over)">Regroup people</button>
+    </section>
+    <section>
+      <h2>Jobs <button id="btn-clear-jobs" class="small">clear finished</button></h2>
+      <ul id="jobs"></ul>
+    </section>
+  </aside>
+
+  <section id="center">
+    <div id="empty" class="muted">Select an analyzed clip on the left. Run "Analyze all" first if nothing is analyzed.</div>
+    <div id="editor" hidden>
+      <div id="stage">
+        <video id="video" preload="auto" playsinline muted></video>
+        <canvas id="overlay"></canvas>
+      </div>
+      <div id="controls">
+        <button id="btn-play" title="Space">▶</button>
+        <button data-step="-10" title="Shift+←">−10</button>
+        <button data-step="-1" title="←">−1</button>
+        <button data-step="1" title="→">+1</button>
+        <button data-step="10" title="Shift+→">+10</button>
+        <span id="frame-info" class="mono"></span>
+        <span class="spacer"></span>
+        <label><input type="checkbox" id="chk-sim" checked> simulate blur</label>
+        <label><input type="checkbox" id="chk-boxes" checked> boxes</label>
+        <label><input type="checkbox" id="chk-noise"> low-score tracks</label>
+        <label><input type="checkbox" id="chk-sound"> sound</label>
+        <button id="btn-preview" title="P: real filter on the full-resolution source frame">Full-res preview</button>
+        <span id="save-state" class="muted small"></span>
+      </div>
+      <div id="timeline-wrap"><canvas id="timeline"></canvas></div>
+    </div>
+  </section>
+
+  <aside id="right">
+    <section id="selection"></section>
+    <section>
+      <h2>Manual boxes</h2>
+      <ul id="manual-list"></ul>
+    </section>
+    <section>
+      <h2>Tracks <select id="track-filter" class="small"><option value="frame">at this frame</option><option value="all">all</option></select> <span id="track-count" class="muted small"></span></h2>
+      <ul id="track-list"></ul>
+    </section>
+  </aside>
+</main>
+
+<div id="modal" hidden>
+  <div class="modal-body">
+    <div class="modal-bar">
+      <span id="modal-title"></span>
+      <span class="spacer"></span>
+      <a id="modal-full" target="_blank">full resolution</a>
+      <button id="modal-close">Close</button>
+    </div>
+    <div id="modal-content"></div>
+  </div>
+</div>
+
+<dialog id="settings">
+  <form method="dialog">
+    <h2>Settings</h2>
+    <p class="muted small">Apply to previews and renders of all clips.</p>
+    <label>Score threshold <input name="threshold" type="number" step="0.01" min="0.1" max="1"></label>
+    <p class="muted small">Tracks whose best detection stays below this are ignored unless you set them to blur. Detections down to 0.1 are stored.</p>
+    <label>Mask scale <input name="mask_scale" type="number" step="0.05" min="1" max="3"></label>
+    <label>Filter
+      <select name="replacewith"><option>blur</option><option>mosaic</option><option>solid</option></select>
+    </label>
+    <label><input name="ellipse" type="checkbox"> ellipse mask (box otherwise)</label>
+    <label>Mosaic size <input name="mosaicsize" type="number" min="2" max="200"></label>
+    <label>x264 CRF <input name="crf" type="number" min="0" max="51"></label>
+    <label>x264 preset
+      <select name="preset">
+        <option>ultrafast</option><option>superfast</option><option>veryfast</option><option>faster</option>
+        <option>fast</option><option>medium</option><option>slow</option><option>slower</option>
+      </select>
+    </label>
+    <menu>
+      <button value="cancel">Cancel</button>
+      <button value="save" class="primary">Save</button>
+    </menu>
+  </form>
+</dialog>
+
+<dialog id="help">
+  <form method="dialog">
+    <h2>How it works</h2>
+    <ol>
+      <li><b>Analyze</b> detects faces in every frame and groups them into <b>tracks</b> (one face followed over time), then groups tracks into <b>people</b> across all clips.</li>
+      <li>By default every face is anonymized. Click a person on the left to <b>keep</b> them visible in the current clip, or use their "all" button to keep them in every clip. Switch the People list to "all clips" to see everyone.</li>
+      <li>Fix individual tracks: click a face in the video to cycle <span class="st-blur">blur</span> → <span class="st-keep">keep</span> → <span class="st-drop">drop</span> (drop = not a face).</li>
+      <li>Missed face: drag a rectangle on the video to add a <b>manual box</b> (1 s long by default). With a manual box selected, dragging on another frame adds a keyframe; the box moves linearly between keyframes.</li>
+      <li><b>Render</b> applies the decisions to the original files and writes <code>*_anonymized.mp4</code> to the output folder.</li>
+    </ol>
+    <h3>Keys</h3>
+    <table class="keys">
+      <tr><td>Space</td><td>play / pause</td></tr>
+      <tr><td>← →</td><td>previous / next frame (Shift: 10 frames)</td></tr>
+      <tr><td>K B D A</td><td>selected track segment: keep / blur / drop / automatic</td></tr>
+      <tr><td>S</td><td>split the selected track at the current frame</td></tr>
+      <tr><td>[ ]</td><td>selected manual box: start / end at the current frame</td></tr>
+      <tr><td>Del</td><td>selected manual box: delete keyframe at this frame, or the whole box</td></tr>
+      <tr><td>N / Shift+N</td><td>jump to the next / previous track start</td></tr>
+      <tr><td>P</td><td>full-resolution preview</td></tr>
+      <tr><td>Esc</td><td>deselect</td></tr>
+    </table>
+    <p class="muted small">Colors: <span class="st-blur">red</span> anonymized, <span class="st-keep">green</span> kept, <span class="st-drop">grey</span> dropped / ignored, <span class="st-manual">orange</span> manual.</p>
+    <menu><button value="close">Close</button></menu>
+  </form>
+</dialog>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

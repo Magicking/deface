@@ -32,12 +32,14 @@ openvino = ["onnx", "onnxruntime-openvino"]
 
 [project.scripts]
 deface = "deface.deface:main"
+deface-web = "deface.web.server:main"
 
 [tool.setuptools]
-packages = ["deface"]
+packages = ["deface", "deface.web"]
 
 [tool.setuptools.package-data]
 deface = ["centerface.onnx", "face_recognition_sface_2021dec.onnx"]
+"deface.web" = ["static/*"]
 
 [tool.setuptools_scm]
 write_to = "deface/_version.py"
